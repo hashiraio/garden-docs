@@ -1,25 +1,24 @@
 const { useEffect, useState } = React;
 
-export const MAINNET_ASSETS_URL = "https://api.garden.finance/v2/chains";
+export const MAINNET_ASSETS_URL = "https://aggregator.garden.finance/chains";
 export const TESTNET_ASSETS_URL =
   "https://testnet.api.garden.finance/v2/chains";
 
-/** Static snapshot for crawler/SEO only (visible table uses API). Update from https://api.garden.finance/v2/chains and testnet API when adding chains. */
+/** Static snapshot for crawler/SEO only (visible table uses API). Update mainnet from https://aggregator.garden.finance/chains and testnet from https://testnet.api.garden.finance/v2/chains when adding chains or assets. */
 export const MAINNET_CHAINS_STATIC = [
-  { chain: "arbitrum", name: "Arbitrum", assets: ["WBTC", "iBTC"] },
-  { chain: "base", name: "Base", assets: ["cbBTC"] },
+  { chain: "arbitrum", name: "Arbitrum One", assets: ["ARB", "cbBTC", "ETH", "GMX", "tBTC", "USDC", "USDT", "WBTC", "WETH"] },
+  { chain: "arc", name: "Arc", assets: ["USDC"] },
+  { chain: "base", name: "Base", assets: ["cbBTC", "ETH", "EURC", "OUSD", "USDC", "USDe", "USDT", "VVV", "WETH"] },
   { chain: "bitcoin", name: "Bitcoin", assets: ["BTC"] },
-  { chain: "bnbchain", name: "BNB Chain", assets: ["BTCB"] },
-  { chain: "botanix", name: "Botanix", assets: ["BTC"] },
-  { chain: "citrea", name: "Citrea", assets: ["cBTC"] },
-  { chain: "ethereum", name: "Ethereum", assets: ["USDT", "WBTC", "cbBTC", "USDC"] },
-  { chain: "hyperevm", name: "HyperEVM", assets: ["uBTC"] },
-  { chain: "megaeth", name: "MegaETH", assets: ["BTC.b"] },
-  { chain: "monad", name: "Monad", assets: ["MON", "USDC"] },
-  { chain: "solana", name: "Solana", assets: ["SOL", "CASH", "USDC", "cbBTC"] },
-  { chain: "spark", name: "Spark", assets: ["BTC"] },
-  { chain: "starknet", name: "Starknet", assets: ["WBTC"] },
-  { chain: "tron", name: "Tron", assets: ["USDT"] },
+  { chain: "bnbchain", name: "BNB Smart Chain", assets: ["ASTER", "BNB", "BTCB", "CAKE", "ETH", "USD1", "USDC", "USDT", "WBNB", "WBTC"] },
+  { chain: "ethereum", name: "Ethereum", assets: ["AAVE", "cbBTC", "crvUSD", "DAI", "ENA", "ETH", "EURC", "FRAX", "LDO", "LINK", "PAXG", "PYUSD", "UNI", "USD1", "USDC", "USDf", "USDG", "USDT", "USDY", "WBTC", "WETH", "wstETH", "XAUT"] },
+  { chain: "hypercore", name: "HyperCore", assets: ["USDC"] },
+  { chain: "hyperevm", name: "HyperEVM", assets: ["HYPE", "USDC", "USDe", "USD₮0"] },
+  { chain: "monad", name: "Monad", assets: ["cbBTC", "MON", "USDC", "USDT0"] },
+  { chain: "robinhood", name: "Robinhood Chain", assets: ["ETH", "USDe", "USDG", "WETH"] },
+  { chain: "solana", name: "Solana", assets: ["cbBTC", "EURC", "JUP", "OUSD", "PYTH", "PYUSD", "SOL", "USD1", "USDC", "USDG", "USDT", "WBTC"] },
+  { chain: "starknet", name: "Starknet", assets: ["STRK", "strkBTC"] },
+  { chain: "tempo", name: "Tempo", assets: ["PathUSD", "USDC"] },
 ];
 
 export const TESTNET_CHAINS_STATIC = [
@@ -98,39 +97,53 @@ export const getExplorerUrl = (chain, address, explorer_url) => {
   }
 };
 
+/** A token's page on its chain's explorer; a native coin has none, so the explorer itself. */
+export const getTokenUrl = (explorer_url, token) => {
+  if (!explorer_url) return undefined;
+  // HyperCore writes a token as "USDC:0x6d1e…"; its explorer wants only the part after the colon.
+  return token.type === "contract"
+    ? explorer_url + "/token/" + token.address.split(":").pop()
+    : explorer_url;
+};
+
 export const AssetRow = ({ chain, assets }) => {
   // console.log(assets)
   const useSquareLogo = shouldUseSquareLogo(chain.chain);
 
   return (
     <tr>
-      <td
-        className="flex items-center gap-2 w-full whitespace-nowrap border-r-[1px] border-[#e5e1e2] dark:border-[#454143]/50"
-        colSpan={4}
-      >
-        <Frame
-          className={`pointer-events-none w-[20px] ${
-            useSquareLogo ? " rounded-none " : ""
-          }`}
-        >
-          <img
-            src={chain.icon}
-            alt={chain.chain}
-            className="aspect-square w-full"
-          />
-        </Frame>
-        <strong>{titilize(getChainName(chain.chain))}</strong>
+      {/* The cell stays a table cell so its border runs the full row height; flex goes inside. */}
+      <td className="align-top whitespace-nowrap border-r-[1px] border-[#e5e1e2] dark:border-[#454143]/50">
+        <div className="flex items-center gap-2">
+          <Frame
+            className={`pointer-events-none w-[20px] ${
+              useSquareLogo ? " rounded-none " : ""
+            }`}
+          >
+            <img
+              src={chain.icon}
+              alt={chain.chain}
+              className="aspect-square w-full"
+            />
+          </Frame>
+          <strong>{chain.name ?? titilize(getChainName(chain.chain))}</strong>
+        </div>
       </td>
-      <td colSpan={4}>
+      <td className="w-full align-top">
         <div className="flex gap-4 flex-wrap mx-2">
           {assets.map((asset, i) => (
             <a
               key={i}
-              href={getExplorerUrl(
-                chain.chain,
-                asset.htlc?.address,
-                chain.explorer_url
-              )}
+              // Aggregator assets carry their own link; Garden's link to their HTLC.
+              href={
+                "href" in asset
+                  ? asset.href
+                  : getExplorerUrl(
+                      chain.chain,
+                      asset.htlc?.address,
+                      chain.explorer_url
+                    )
+              }
               className="border-none flex items-center gap-2"
             >
               <Frame className="pointer-events-none w-[20px]">
@@ -140,7 +153,7 @@ export const AssetRow = ({ chain, assets }) => {
                   className="aspect-square w-full"
                 />
               </Frame>
-              <span>{trimAssetName(asset.id)}</span>
+              <span>{asset.symbol ?? trimAssetName(asset.id)}</span>
             </a>
           ))}
         </div>
@@ -149,10 +162,32 @@ export const AssetRow = ({ chain, assets }) => {
   );
 };
 
+/** The aggregator's `/chains`, in the shape the table draws: enabled chains and assets only. */
+export const fromAggregator = (chains) =>
+  chains
+    .filter((chain) => !chain.disabled)
+    .map((chain) => ({
+      chain: chain.id,
+      name: chain.name,
+      icon: chain.logo_url,
+      explorer_url: chain.explorer_url,
+      assets: chain.assets
+        .filter((asset) => !asset.disabled)
+        .map((asset) => ({
+          id: asset.id,
+          symbol: asset.symbol,
+          icon: asset.logo_url,
+          href: getTokenUrl(chain.explorer_url, asset.token),
+        })),
+    }))
+    .sort((a, b) => a.chain.localeCompare(b.chain));
+
 export const getAssets = async (url = MAINNET_ASSETS_URL) => {
   try {
     const response = await fetch(url);
     const data = await response.json();
+    // The aggregator answers `{ chains }`; Garden's API answers `{ status, result }`.
+    if (Array.isArray(data.chains)) return fromAggregator(data.chains);
     if (!data.status.includes("Ok")) {
       return [];
     }
@@ -187,7 +222,7 @@ export const SupportedAssets = ({ url }) => {
       <thead>
         <tr>
           <th>Chain</th>
-          <th colSpan="4">Asset HTLCs</th>
+          <th>Assets</th>
         </tr>
       </thead>
       <tbody>
@@ -196,6 +231,7 @@ export const SupportedAssets = ({ url }) => {
             key={i}
             chain={{
               chain: chainConfig.chain,
+              name: chainConfig.name,
               icon: chainConfig.icon,
               explorer_url: chainConfig.explorer_url,
             }}
